@@ -1,0 +1,45 @@
+name: SEI Discord backup worker
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sei-discord-backup-inbox
+  cancel-in-progress: false
+
+jobs:
+  process-private-inbox:
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (
+        github.event.issue.number == 1 &&
+        !github.event.issue.pull_request &&
+        github.event.comment.body == '/sei-backup-wake' &&
+        contains(fromJSON('["eagleofthunderbolt-del","testfortester0-star"]'), github.event.comment.user.login)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out backup worker
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Run private inbox worker
+        working-directory: integrations/discord-mcp-actions
+        env:
+          SEI_INBOX_TOKEN: ${{ secrets.SEI_INBOX_TOKEN }}
+          SEI_DISCORD_GUILD_ID: ${{ secrets.SEI_DISCORD_GUILD_ID }}
+          SEI_ALLOWED_CHANNEL_IDS: ${{ secrets.SEI_ALLOWED_CHANNEL_IDS }}
+          SEI_ASSIGNMENTS_FORUM_IDS: ${{ secrets.SEI_ASSIGNMENTS_FORUM_IDS }}
+          ORVILLE_DISCORD_BOT_TOKEN: ${{ secrets.ORVILLE_DISCORD_BOT_TOKEN }}
+          WILBUR_DISCORD_BOT_TOKEN: ${{ secrets.WILBUR_DISCORD_BOT_TOKEN }}
+          SEI_ORVILLE_GITHUB_LOGIN: ${{ vars.SEI_ORVILLE_GITHUB_LOGIN }}
+          SEI_WILBUR_GITHUB_LOGIN: ${{ vars.SEI_WILBUR_GITHUB_LOGIN }}
+        run: python3 discord_worker.py
